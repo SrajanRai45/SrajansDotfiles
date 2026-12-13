@@ -28,7 +28,7 @@ ShellRoot {
             icon: "lock",
             tip: "Lock",
             color: Theme.blue,
-            cmd: ["hyprlock"]
+            lock: true
         },
         {
             icon: "logout",
@@ -49,6 +49,11 @@ ShellRoot {
             cmd: ["systemctl", "poweroff"]
         }
     ]
+
+    // lockscreen (also once for the whole shell, it covers every monitor itself)
+    LockScreen {
+        id: lockScreen
+    }
 
     // notifications live once for the whole shell (not per monitor)
     Notifications {
@@ -568,7 +573,10 @@ ShellRoot {
                                         iconColor: modelData.color
                                         tip: modelData.tip
                                         onClicked: mouse => {
-                                            Quickshell.execDetached(powerOption.modelData.cmd);
+                                            if (powerOption.modelData.lock)
+                                                lockScreen.lock();
+                                            else
+                                                Quickshell.execDetached(powerOption.modelData.cmd);
                                             powerPill.open = false;
                                         }
                                     }
