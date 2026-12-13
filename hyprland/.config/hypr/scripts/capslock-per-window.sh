@@ -6,7 +6,18 @@
 set -euo pipefail
 
 STATE_FILE="${HOME}/.cache/hypr-capslock-state.json"
-CAPSLOCK_LED="/sys/class/leds/input2::capslock/brightness"
+CAPSLOCK_LED="${CAPSLOCK_LED:-}"
+
+# Auto-detect the CapsLock LED: the input device number varies per machine.
+if [[ -z "$CAPSLOCK_LED" ]]; then
+    for led in /sys/class/leds/*::capslock/brightness; do
+        if [[ -r "$led" ]]; then
+            CAPSLOCK_LED="$led"
+            break
+        fi
+    done
+fi
+
 mkdir -p "$(dirname "$STATE_FILE")"
 
 # Load saved state
@@ -67,16 +78,21 @@ cleanup() {
 }
 trap cleanup SIGINT SIGTERM
 
-# Verify ydotool daemon is running
-if ! ydotool key 0 2>/dev/null; then
-    echo "Error: ydotool daemon not running. Start with: systemctl --user start ydotool" >&2
-    exit 1
+# Verify jq + ydotool are available before entering the loop
+if ! command -v jq >/dev/null 2>&1; then
+    echo "capslock-per-window: jq is missing; skipping" >&2
+    exit 0
 fi
 
-# Verify we can read capslock LED
-if [[ ! -r "$CAPSLOCK_LED" ]]; then
-    echo "Error: Cannot read $CAPSLOCK_LED" >&2
-    exit 1
+if ! command -v ydotool >/dev/null 2>&1 || ! ydotool key 0 2>/dev/null; then
+    echo "capslock-per-window: ydotool daemon is not running; skipping" >&2
+    exit 0
+fi
+
+# Verify we can read a capslock LED (not every keyboard exposes one)
+if [[ -z "$CAPSLOCK_LED" || ! -r "$CAPSLOCK_LED" ]]; then
+    echo "capslock-per-window: no readable CapsLock LED; skipping" >&2
+    exit 0
 fi
 
 echo "Per-window CapsLock manager started (using $CAPSLOCK_LED)"

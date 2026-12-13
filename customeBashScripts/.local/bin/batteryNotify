@@ -1,6 +1,16 @@
 #!/usr/bin/env fish
 
-set battery /sys/class/power_supply/BAT0
+# Allow overrides via BATTERY_DEVICE (e.g. BAT1); otherwise auto-detect.
+if set -q BATTERY_DEVICE; and test -n "$BATTERY_DEVICE"
+    set battery /sys/class/power_supply/$BATTERY_DEVICE
+else
+    set battery (find /sys/class/power_supply -maxdepth 1 -type d -name 'BAT*' 2>/dev/null | head -n 1)
+end
+
+if not set -q battery[1]; or test -z "$battery"; or not test -d "$battery"
+    echo "batteryNotify: no battery found; exiting" >&2
+    exit 0
+end
 
 set notified_50 false
 set notified_20 false

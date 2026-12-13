@@ -8,7 +8,6 @@ local terminal = vars.terminal
 local fileManager = vars.fileManager
 local menu = vars.menu
 local browser = vars.browser
-local ipc = vars.ipc
 local clipBoard = vars.clipBoard
 local ss = vars.ss
 local ssSlurp = vars.ssSlurp
@@ -30,26 +29,21 @@ hl.bind(
 	hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch exit"),
 	{ description = "Exit Hyprland" }
 )
-hl.bind("ALT + Tab", hl.dsp.exec_cmd(ipc .. "window-switcher"), { description = "Open application launcher" })
-hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"), { description = "Open settings" })
-hl.bind(
-	mainMod .. " + S",
-	hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"),
-	{ description = "Open noctalia control center" }
-)
 hl.bind(mainMod .. " + H", hl.dsp.exec_cmd(themeSwitcher), { description = "Open theme switcher" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "Open file manager" })
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd(clipBoard), { description = "Open clipboard manager" })
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu), { description = "Open application launcher" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(browser), { description = "Open browser" })
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Toggle pseudo tiling" })
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("voxtype record start"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("voxtype record stop"), { release = true })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Toggle split" }) -- dwindle only
 hl.bind("Print", hl.dsp.exec_cmd(ss), { description = "screenshot fullscreen" })
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd(ssSlurp), { description = "Take a screenshot that can be cropped" })
 hl.bind(
 	mainMod .. " + N",
-	hl.dsp.exec_cmd("qs -c ~/.config/quickshell/ ipc call notifications toggle"),
-	{ description = "open notification center and close it" }
+	hl.dsp.exec_cmd("qs ipc call notifications clear"),
+	{ description = "Dismiss notifications" }
 )
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("kitty nvim"), { description = "open neovim" })
 
@@ -208,7 +202,7 @@ end)
 --hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness-up"))
 --hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"))
 
---fallback for non noctalia
+-- Multimedia keys (handled directly with wpctl/brightnessctl)
 hl.bind(
 	"XF86AudioRaiseVolume",
 	hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
@@ -250,26 +244,6 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true,
 -- System actions
 -- ============================================================
 hl.bind(mainMod .. " + CTRL + R", hl.dsp.exec_cmd("hyprctl reload"), { description = "Reload Hyprland configuration" })
-hl.bind(
-	mainMod .. " + SHIFT + A",
-	hl.dsp.exec_cmd("~/.config/hypr/scripts/toggle-animations.sh"),
-	{ description = "Toggle animations" }
-)
-hl.bind(
-	mainMod .. " + PRINT",
-	hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh"),
-	{ description = "Take screenshot" }
-)
-hl.bind(
-	mainMod .. " + CTRL + P",
-	hl.dsp.exec_cmd("~/.config/hypr/scripts/powermenu.sh"),
-	{ description = "Open power menu" }
-)
-hl.bind(
-	mainMod .. " + CTRL + K",
-	hl.dsp.exec_cmd("~/.config/hypr/scripts/keybinds.sh"),
-	{ description = "Show keybindings" }
-)
 hl.bind(mainMod .. " + CTRL + L", hl.dsp.exec_cmd("hyprlock"), { description = "Lock screen" })
 
 -- ============================================================

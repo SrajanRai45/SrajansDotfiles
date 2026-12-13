@@ -16,6 +16,12 @@ git/.git-credentials
 config.local.fish
 local.lua
 
+# Fish universal variables are generated per machine
+fish/.config/fish/fish_variables
+
+# Local progress notes (not for the published repo)
+progress.md
+
 # Language server & IDE temporary configs
 .qmlls.ini
 .vscode/

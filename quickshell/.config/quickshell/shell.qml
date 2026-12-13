@@ -10,7 +10,6 @@ import Quickshell.Services.SystemTray
 import QtQuick
 import QtQuick.Layouts
 import "theme"
-import "Notifications"
 
 ShellRoot {
     id: shell
@@ -20,7 +19,8 @@ ShellRoot {
     readonly property int edge: 6               // gap between capsules and the screen edge
     readonly property int gap: 6                // gap between capsules
     readonly property int flyoutSpace: 360      // transparent room to the right of the bar for hover labels
-    readonly property int workspaceCount: 5
+    readonly property int workspaceCount: 10    // total workspaces you use
+    readonly property int visibleWorkspaces: 5  // how many are shown in the bar at once
     readonly property var launcherCommand: []   // clicking the top icon runs this, e.g. ["fuzzel"]
 
     readonly property var powerActions: [
@@ -28,7 +28,7 @@ ShellRoot {
             icon: "lock",
             tip: "Lock",
             color: Theme.blue,
-            cmd: ["loginctl", "lock-session"]
+            cmd: ["hyprlock"]
         },
         {
             icon: "logout",
@@ -260,51 +260,96 @@ ShellRoot {
                             readonly property int cell: 30
                             readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
 
-                            implicitWidth: 36
-                            implicitHeight: shell.workspaceCount * cell
+                            // first workspace id currently shown; the window of
+                            // `visibleWorkspaces` slots starts here
+                            property int firstId: 1
+                            readonly property int maxFirst: Math.max(1, shell.workspaceCount - shell.visibleWorkspaces + 1)
 
-                            // sliding highlight
-                            Rectangle {
-                                visible: wsBox.activeId >= 1 && wsBox.activeId <= shell.workspaceCount
-                                x: 4
-                                y: (wsBox.activeId - 1) * wsBox.cell + 1
-                                width: 28
-                                height: 28
-                                radius: 14
-                                color: Theme.magenta
-
-                                Behavior on y {
-                                    NumberAnimation {
-                                        duration: 220
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
+                            // scroll the window only when the active workspace leaves it
+                            function followActive() {
+                                const a = activeId;
+                                if (a < 1 || a > shell.workspaceCount)
+                                    return;
+                                let f = firstId;
+                                if (a < f)
+                                    f = a;
+                                else if (a > f + shell.visibleWorkspaces - 1)
+                                    f = a - shell.visibleWorkspaces + 1;
+                                firstId = Math.max(1, Math.min(maxFirst, f));
                             }
 
-                            Column {
-                                Repeater {
-                                    model: shell.workspaceCount
+                            onActiveIdChanged: followActive()
+                            Component.onCompleted: followActive()
 
-                                    delegate: Item {
-                                        id: ws
-                                        required property int index
-                                        readonly property int wsId: index + 1
-                                        readonly property bool active: wsBox.activeId === wsId
-                                        readonly property bool occupied: shell.hasWorkspace(wsId)
+                            implicitWidth: 36
+                            implicitHeight: Math.min(shell.visibleWorkspaces, shell.workspaceCount) * cell
 
-                                        width: 36
-                                        height: wsBox.cell
+                            // only the visible window is drawn; the rest slides in/out
+                            Item {
+                                anchors.fill: parent
+                                clip: true
 
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: ws.wsId
-                                            font.family: "JetBrains Mono"
-                                            font.pixelSize: 14
-                                            font.bold: ws.active
-                                            color: ws.active ? Theme.bgDark : ws.occupied ? Theme.fg : Theme.comment
-                                            Behavior on color {
-                                                ColorAnimation {
-                                                    duration: 150
+                                // sliding highlight (position relative to the window)
+                                Rectangle {
+                                    visible: wsBox.activeId >= 1 && wsBox.activeId <= shell.workspaceCount
+                                    x: 4
+                                    y: (wsBox.activeId - wsBox.firstId) * wsBox.cell + 1
+                                    width: 28
+                                    height: 28
+                                    radius: 14
+                                    color: Theme.magenta
+
+                                    Behavior on y {
+                                        NumberAnimation {
+                                            duration: 220
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+                                }
+
+                                // full list of workspaces, shifted so the window lines up
+                                Column {
+                                    y: -(wsBox.firstId - 1) * wsBox.cell
+
+                                    Behavior on y {
+                                        NumberAnimation {
+                                            duration: 220
+                                            easing.type: Easing.OutCubic
+                                        }
+                                    }
+
+                                    Repeater {
+                                        model: shell.workspaceCount
+
+                                        delegate: Item {
+                                            id: ws
+                                            required property int index
+                                            readonly property int wsId: index + 1
+                                            readonly property bool active: wsBox.activeId === wsId
+                                            readonly property bool occupied: shell.hasWorkspace(wsId)
+                                            readonly property bool inWindow: wsId >= wsBox.firstId && wsId < wsBox.firstId + shell.visibleWorkspaces
+
+                                            width: 36
+                                            height: wsBox.cell
+                                            opacity: inWindow ? 1 : 0
+
+                                            Behavior on opacity {
+                                                NumberAnimation {
+                                                    duration: 180
+                                                }
+                                            }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: ws.wsId
+                                                font.family: "JetBrainsMono Nerd Font"
+                                                font.pixelSize: 14
+                                                font.bold: ws.active
+                                                color: ws.active ? Theme.bgDark : ws.occupied ? Theme.fg : Theme.comment
+                                                Behavior on color {
+                                                    ColorAnimation {
+                                                        duration: 150
+                                                    }
                                                 }
                                             }
                                         }
@@ -315,7 +360,7 @@ ShellRoot {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: mouse => {
-                                    const id = Math.floor(mouse.y / wsBox.cell) + 1;
+                                    const id = Math.floor(mouse.y / wsBox.cell) + wsBox.firstId;
                                     if (id >= 1 && id <= shell.workspaceCount)
                                         Hyprland.dispatch("workspace " + id);
                                 }
@@ -352,7 +397,7 @@ ShellRoot {
                                     y: 12
                                     elide: Text.ElideRight
                                     color: Theme.fgDark
-                                    font.family: "JetBrains Mono"
+                                    font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 13
                                 }
                             }
@@ -414,7 +459,7 @@ ShellRoot {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: Qt.formatDateTime(clock.date, "hh AP").split(" ")[0]
                                     color: Theme.fg
-                                    font.family: "JetBrains Mono"
+                                    font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
@@ -423,7 +468,7 @@ ShellRoot {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: Qt.formatDateTime(clock.date, "mm")
                                     color: Theme.fg
-                                    font.family: "JetBrains Mono"
+                                    font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 16
                                     font.bold: true
                                 }
@@ -432,7 +477,7 @@ ShellRoot {
                                     horizontalAlignment: Text.AlignHCenter
                                     text: Qt.formatDateTime(clock.date, "AP")
                                     color: Theme.yellow
-                                    font.family: "JetBrains Mono"
+                                    font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 10
                                 }
                             }
