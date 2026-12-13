@@ -19,16 +19,28 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("hyprctl setcursor Breeze 24")
 end)
 
-hl.on("hyprland.start", function()
-	hl.exec_cmd("hypridle")
-end)
+--hl.on("hyprland.start", function()
+--  hl.exec_cmd("hypridle")
+--end)
 
 hl.on("hyprland.start", function()
 	hl.exec_cmd("awww-daemon &")
 end)
 
 hl.on("hyprland.start", function()
-	hl.exec_cmd("qs -c ~/.config/quickshell")
+	hl.exec_cmd("qs -p ~/.config/quickshell")
+end)
+
+hl.on("hyprland.start", function()
+	hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
+end)
+
+hl.on("hyprland.start", function()
+	hl.exec_cmd("systemctl --user start orbit.service")
+end)
+
+hl.on("hyprland.start", function()
+	hl.exec_cmd("systemctl --user start voxtype.service")
 end)
 
 hl.on("hyprland.start", function()
@@ -45,6 +57,12 @@ end)
 
 hl.on("hyprland.start", function()
 	hl.exec_cmd("batteryNotify")
+end)
+
+hl.on("hyprland.start", function()
+	hl.exec_cmd(
+		"dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE && systemctl --user restart xdg-desktop-portal-hyprland xdg-desktop-portal"
+	)
 end)
 
 --[[hl.on("hyprland.start", function()

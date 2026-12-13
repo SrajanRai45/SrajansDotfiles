@@ -75,7 +75,7 @@ Item {
             text: root.tip
             color: Theme.fg
             elide: Text.ElideRight
-            font.family: "JetBrains Mono"
+            font.family: "JetBrainsMono Nerd Font"
             font.pixelSize: 14
         }
     }
