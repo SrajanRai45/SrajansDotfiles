@@ -19,6 +19,11 @@
 #   --with-extras                cpupower-gui, imv, swaync, taskwarrior-tui, chromium
 #   --skip-voxtype               do not install/configure voxtype
 #   --no-services                do not enable user/system services
+#
+# Environment:
+#   DOTFILES_GITHUB_MIRRORS      GitHub mirrors for AUR source downloads.
+#                                Default: "https://gh-proxy.com https://ghfast.top".
+#                                Set to "" to download from GitHub directly.
 # ==============================================================================
 
 set -Eeuo pipefail
@@ -46,6 +51,12 @@ fi
 
 AUR_HELPER=""
 
+# GitHub releases are commonly throttled; AUR sources are fetched through these
+# mirrors (checksums from the PKGBUILD are still verified). Empty disables it.
+GITHUB_DL_MIRRORS="${DOTFILES_GITHUB_MIRRORS-https://gh-proxy.com https://ghfast.top}"
+AUR_ACCEL_DIR=""
+AUR_MAKEPKG_CONF=""
+
 RED=$'\033[0;31m'
 GREEN=$'\033[0;32m'
 YELLOW=$'\033[0;33m'
@@ -70,8 +81,15 @@ run() {
 	"$@"
 }
 
+cleanup_aur_accel() {
+	if [[ -n "$AUR_ACCEL_DIR" ]]; then
+		rm -rf -- "$AUR_ACCEL_DIR"
+	fi
+}
+trap cleanup_aur_accel EXIT
+
 usage() {
-	sed -n '2,22p' "$0"
+	sed -n '2,27p' "$0"
 }
 
 confirm() {
@@ -213,6 +231,85 @@ require_arch() {
 	fi
 }
 
+# AUR packages that fetch GitHub releases (oh-my-posh, voxtype, ...) are limited
+# by GitHub's asset CDN, which is often throttled to tens of KB/s. Give makepkg a
+# curl wrapper that tries mirrors first and falls back to GitHub. PKGBUILD
+# checksums are still validated, so a mirror cannot inject different content.
+setup_aur_acceleration() {
+	[[ -n "$AUR_MAKEPKG_CONF" ]] && return 0
+	((DRY_RUN)) && return 1
+	[[ -n "$GITHUB_DL_MIRRORS" ]] || return 1
+
+	AUR_ACCEL_DIR="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-aur.XXXXXX")"
+	AUR_MAKEPKG_CONF="$AUR_ACCEL_DIR/makepkg.conf"
+
+	{
+		printf '#!/usr/bin/env bash\nset -euo pipefail\nmirrors=('
+		local mirror
+		for mirror in $GITHUB_DL_MIRRORS; do
+			printf '%q ' "$mirror"
+		done
+		printf ')\n'
+		cat <<'EOF'
+real_curl=/usr/bin/curl
+
+needs_mirror=0
+for arg in "$@"; do
+	case "$arg" in
+	https://github.com/* | https://raw.githubusercontent.com/* | https://codeload.github.com/* | https://objects.githubusercontent.com/*)
+		needs_mirror=1
+		;;
+	esac
+done
+
+if ((needs_mirror == 0)); then
+	exec "$real_curl" "$@"
+fi
+
+for mirror in "${mirrors[@]}"; do
+	rewritten=(--connect-timeout 20)
+	for arg in "$@"; do
+		case "$arg" in
+		https://github.com/* | https://raw.githubusercontent.com/* | https://codeload.github.com/* | https://objects.githubusercontent.com/*)
+			rewritten+=("${mirror%/}/$arg")
+			;;
+		*) rewritten+=("$arg") ;;
+		esac
+	done
+	if "$real_curl" "${rewritten[@]}"; then
+		exit 0
+	fi
+done
+
+# Every mirror failed; fetch the original GitHub URLs directly.
+exec "$real_curl" "$@"
+EOF
+	} >"$AUR_ACCEL_DIR/curl"
+	chmod +x "$AUR_ACCEL_DIR/curl"
+
+	{
+		cat <<'EOF'
+source /etc/makepkg.conf
+for c in /etc/makepkg.conf.d/*.conf; do [[ -r "$c" ]] && source "$c"; done
+user_conf="${XDG_CONFIG_HOME:-$HOME/.config}/pacman/makepkg.conf"
+[[ -r "$user_conf" ]] && source "$user_conf"
+[[ -r "$HOME/.makepkg.conf" ]] && source "$HOME/.makepkg.conf"
+EOF
+		cat <<EOF
+
+DLAGENTS=('file::/usr/bin/curl -qgC - -o %o %u'
+          'ftp::/usr/bin/curl -qgfC - --ftp-pasv --retry 3 --retry-delay 3 -o %o %u'
+          'http::$AUR_ACCEL_DIR/curl -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u'
+          'https::$AUR_ACCEL_DIR/curl -qgb "" -fLC - --retry 3 --retry-delay 3 -o %o %u'
+          'rsync::/usr/bin/rsync --no-motd -z %u %o'
+          'scp::/usr/bin/scp -C %u %o')
+EOF
+	} >"$AUR_MAKEPKG_CONF"
+
+	log "AUR GitHub downloads will use mirrors (checksums still verified): $GITHUB_DL_MIRRORS"
+	return 0
+}
+
 ensure_aur_helper() {
 	[[ -n "$AUR_HELPER" ]] && return 0
 
@@ -230,10 +327,13 @@ ensure_aur_helper() {
 		fi
 		((EUID == 0)) && die "Build the AUR helper as a normal user, not root."
 		"${SUDO[@]}" pacman -S --needed --noconfirm base-devel git
-		local tmp
+		local tmp conf_args=()
+		if setup_aur_acceleration; then
+			conf_args=(--config "$AUR_MAKEPKG_CONF")
+		fi
 		tmp="$(mktemp -d)"
 		git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
-		(cd "$tmp/yay-bin" && makepkg -si --noconfirm)
+		(cd "$tmp/yay-bin" && makepkg "${conf_args[@]}" -si --noconfirm)
 		rm -rf "$tmp"
 		AUR_HELPER="yay"
 	fi
@@ -242,13 +342,26 @@ ensure_aur_helper() {
 install_pkgs_any() {
 	(($#)) || return 0
 
-	local repo=() aur=() pkg
-	for pkg in "$@"; do
-		# Already installed?
-		if pacman -Q "$pkg" >/dev/null 2>&1; then
-			continue
+	local repo=() aur=() missing=() pkg available
+	local -A official=()
+
+	# One batch query beats one pacman invocation per package, and -T also
+	# understands virtual provides (e.g. oh-my-posh provided by oh-my-posh-bin).
+	mapfile -t missing < <(pacman -T -- "$@" 2>/dev/null || true)
+	((${#missing[@]})) || return 0
+
+	# Classify the whole batch with a single repo query; anything pacman cannot
+	# describe is assumed to come from the AUR.
+	available="$(LC_ALL=C pacman -Si -- "${missing[@]}" 2>/dev/null |
+		sed -n 's/^Name[[:space:]]*: //p' || true)"
+	while IFS= read -r pkg; do
+		if [[ -n "$pkg" ]]; then
+			official["$pkg"]=1
 		fi
-		if pacman -Si "$pkg" >/dev/null 2>&1; then
+	done <<<"$available"
+
+	for pkg in "${missing[@]}"; do
+		if [[ -n "${official[$pkg]:-}" ]]; then
 			repo+=("$pkg")
 		else
 			aur+=("$pkg")
@@ -261,9 +374,21 @@ install_pkgs_any() {
 	fi
 
 	if ((${#aur[@]})); then
+		local mflags=()
+		if setup_aur_acceleration; then
+			mflags=(--mflags "--config $AUR_MAKEPKG_CONF")
+		fi
 		ensure_aur_helper
+
+		local helper_args=(-S --needed --noconfirm)
+		case "$AUR_HELPER" in
+		yay) helper_args+=(--answerclean None --answerdiff None --answeredit None) ;;
+		paru) helper_args+=(--skipreview) ;;
+		esac
+		helper_args+=("${mflags[@]}")
+
 		log "Installing AUR packages ($AUR_HELPER): ${aur[*]}"
-		run "$AUR_HELPER" -S --needed --noconfirm "${aur[@]}"
+		run "$AUR_HELPER" "${helper_args[@]}" "${aur[@]}"
 	fi
 }
 
@@ -577,10 +702,22 @@ doctor() {
 				warn "voxtype.service is not active (systemctl --user enable --now voxtype)"
 			fi
 		fi
-		if pgrep -f 'quickshell|qs -p|qs -c' >/dev/null 2>&1; then
+		# Match only the dotfiles shell, not voxtype's OSD instance
+		# (/usr/share/voxtype/quickshell).
+		local qs_pids=() qs_pid qs_cmd qs_running=0
+		mapfile -t qs_pids < <(pgrep -x qs 2>/dev/null; pgrep -x quickshell 2>/dev/null || true)
+		for qs_pid in "${qs_pids[@]}"; do
+			qs_cmd="$(tr '\0' ' ' <"/proc/$qs_pid/cmdline" 2>/dev/null || true)"
+			case "$qs_cmd" in
+			*"/usr/share/voxtype/quickshell"*) continue ;;
+			esac
+			qs_running=1
+			break
+		done
+		if ((qs_running)); then
 			ok "Quickshell is running"
 		else
-			warn "Quickshell is not running"
+			warn "Quickshell is not running (start it with: qs -p ~/.config/quickshell)"
 		fi
 	fi
 
@@ -611,7 +748,7 @@ main() {
 	doctor)
 		doctor
 		;;
-	full)
+		full)
 		confirm "Set up SrajansDotfiles on this machine?" || die "Aborted."
 		install_packages
 		create_env
@@ -623,6 +760,11 @@ main() {
 		fi
 		;;
 	esac
+
+	# Stow only changes files; running applications keep their old config.
+	if [[ "$MODE" == "stow" || "$MODE" == "full" ]] && ((!DRY_RUN)); then
+		log "Restart your terminal and log out/back in to load the new Hyprland, shell, and terminal configs."
+	fi
 }
 
 main "$@"

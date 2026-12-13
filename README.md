@@ -147,6 +147,7 @@ cd ~/dotfiles
 ```
 The installer handles the whole machine:
 - installs official + AUR packages through `yay`/`paru` (bootstrapping `yay-bin` when neither exists),
+  GitHub-hosted AUR sources are fetched through mirrors by default (see `DOTFILES_GITHUB_MIRRORS` below) while PKGBUILD checksums are still verified,
 - installs `pywal16` with `uv` and creates `.env` from `.env.example`,
 - stows every package with GNU Stow, backing up conflicting files to `~/.dotfiles-backup/<timestamp>/`,
 - installs the voxtype config with its internal hotkey disabled (Hyprland owns the shortcut),
@@ -218,6 +219,13 @@ SCREENSHOTS_DIR="$HOME/Pictures/Screenshots"
   - For machine-specific Hyprland binds or settings, create `hyprland/.config/hypr/conf/local.lua` (ignored by Git).
 
 ### 3. Other Overrides
+- **Installer Downloads**:
+  - The installer routes GitHub-hosted AUR source downloads through mirrors because GitHub's release CDN is often throttled. Default: `https://gh-proxy.com https://ghfast.top`.
+  - Override or disable it with an environment variable (PKGBUILD checksums are always verified):
+    ```sh
+    DOTFILES_GITHUB_MIRRORS="https://my-mirror.example" ./install.sh
+    DOTFILES_GITHUB_MIRRORS="" ./install.sh   # always download from GitHub directly
+    ```
 - **Pywal Color Linking**:
   - In [`ghostty/.config/ghostty/config.ghostty`](ghostty/.config/ghostty/config.ghostty#L29-L33): uncomment `config-file = ~/.cache/wal/colors-ghostty`
   - In [`kitty/.config/kitty/kitty.conf`](kitty/.config/kitty/kitty.conf#L39-L43): uncomment `include ~/.cache/wal/colors-kitty.conf`
