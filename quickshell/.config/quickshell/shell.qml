@@ -15,7 +15,7 @@ ShellRoot {
     id: shell
 
     // ───────────── config ─────────────
-    readonly property int barHeight: 34         // capsule height
+    readonly property int barHeight: 38         // height of the top tabs
     readonly property int edge: 4               // gap between capsules and the screen edge
     readonly property int gap: 6                // gap between capsules
     readonly property int flyoutSpace: 52       // transparent room under the bar for hover labels
@@ -58,10 +58,15 @@ ShellRoot {
     // dynamic island (top centre). false = keep the old top-right popup cards
     readonly property bool islandNotifications: true
 
+    // screen border (declared first so it sits underneath the bar)
+    Frame {
+        thickness: shell.edge + 2
+        barHeight: shell.barHeight
+    }
+
     Island {
         server: notifications.server
         showNotifications: shell.islandNotifications
-        topMargin: shell.edge
     }
 
     // notifications live once for the whole shell (not per monitor)
@@ -235,10 +240,9 @@ ShellRoot {
                 left: true
                 right: true
             }
-            implicitHeight: shell.edge + shell.barHeight + shell.flyoutSpace
+            implicitHeight: shell.barHeight + shell.flyoutSpace
             color: "transparent"
-            exclusionMode: ExclusionMode.Normal
-            exclusiveZone: shell.edge + shell.barHeight
+            exclusionMode: ExclusionMode.Ignore   // Frame reserves the space
             WlrLayershell.namespace: "qs-bar"
 
             // only the capsules take input; everything else clicks through
@@ -249,12 +253,26 @@ ShellRoot {
                 }
             }
 
+            Notch {
+                corner: true
+                body: leftRow.width + 12
+                bodyHeight: shell.barHeight
+                Behavior on body { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            }
+            Notch {
+                anchors.right: parent.right
+                corner: true
+                mirrored: true
+                body: rightRow.width + 12
+                bodyHeight: shell.barHeight
+            }
+
             // ── left: workspaces, window title ──
             RowLayout {
                 id: leftRow
-                x: shell.edge
-                y: shell.edge
-                height: shell.barHeight
+                x: 8
+                y: 2
+                height: 34
                 spacing: shell.gap
 
                 Pill {
@@ -343,7 +361,7 @@ ShellRoot {
                 Pill {
                     id: winPill
                     // stop before the widest island state (420px, centred)
-                    readonly property real room: bar.width / 2 - 220 - shell.edge - wsPill.width - shell.gap
+                    readonly property real room: bar.width / 2 - 260 - wsPill.width - shell.gap
                     visible: shell.activeTitle !== "" && room > 80
 
                     Item {
@@ -368,9 +386,9 @@ ShellRoot {
             RowLayout {
                 id: rightRow
                 anchors.right: parent.right
-                anchors.rightMargin: shell.edge
-                y: shell.edge
-                height: shell.barHeight
+                anchors.rightMargin: 8
+                y: 2
+                height: 34
                 spacing: shell.gap
 
                 Pill {

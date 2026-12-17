@@ -18,9 +18,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + padding * 2
     implicitHeight: 34
     radius: height / 2
-    color: Theme.bgDark
-    border.width: 1
-    border.color: Theme.bgHighlight
+    color: "transparent"
 
     RowLayout {
         id: row

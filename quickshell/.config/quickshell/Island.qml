@@ -22,7 +22,7 @@ Scope {
     // ───────────── config ─────────────
     property var server: null               // your NotificationServer
     property bool showNotifications: true
-    property int topMargin: 4
+    property int topMargin: 0
     property int defaultTimeout: 6000
 
     // ───────────── media ─────────────
@@ -165,6 +165,7 @@ Scope {
     }
     component View: Item {
         property bool shown: false
+        y: 2
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: shown ? 1 : 0
         visible: opacity > 0
@@ -183,7 +184,7 @@ Scope {
 
             anchors.top: true
             margins.top: root.topMargin
-            implicitWidth: 460
+            implicitWidth: 480
             implicitHeight: 240
             color: "transparent"
             exclusionMode: ExclusionMode.Ignore   // the bar already reserves this row
@@ -203,15 +204,18 @@ Scope {
                 return root.playing ? "media" : "idle";
             }
 
+            Notch {
+                anchors.horizontalCenter: parent.horizontalCenter
+                body: island.width
+                bodyHeight: Math.max(38, island.height)   // guard against bounce undershoot
+            }
+
             Rectangle {
                 id: island
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: ({ idle: 200, media: 270, osd: 280, open: 380, note: 420 })[win.mode]
-                height: win.mode === "open" ? openView.height : win.mode === "note" ? noteView.height : 34
-                radius: Math.min(height / 2, 26)
-                color: Theme.bgDark
-                border.width: 1
-                border.color: win.mode === "note" && root.note?.urgency === NotificationUrgency.Critical ? Theme.red : Theme.bgHighlight
+                height: win.mode === "open" ? openView.height + 4 : win.mode === "note" ? noteView.height + 4 : 38
+                color: "transparent"
                 clip: true
 
                 Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
@@ -234,6 +238,17 @@ Scope {
                 MouseArea {
                     anchors.fill: parent
                     onWheel: wheel => root.setVolume(root.volume + (wheel.angleDelta.y > 0 ? 0.02 : -0.02))
+                }
+
+                // critical notifications get a red strip
+                Rectangle {
+                    visible: win.mode === "note" && root.note?.urgency === NotificationUrgency.Critical
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    width: 80
+                    height: 3
+                    radius: 1.5
+                    color: Theme.red
                 }
 
                 // ── idle ──
