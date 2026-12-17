@@ -22,8 +22,7 @@ Scope {
     // ───────────── config ─────────────
     property var server: null               // your NotificationServer
     property bool showNotifications: true
-    property bool reserveSpace: true        // false = float over windows
-    property int topMargin: 6
+    property int topMargin: 4
     property int defaultTimeout: 6000
 
     // ───────────── media ─────────────
@@ -187,8 +186,7 @@ Scope {
             implicitWidth: 460
             implicitHeight: 240
             color: "transparent"
-            exclusionMode: ExclusionMode.Normal
-            exclusiveZone: root.reserveSpace ? 34 : 0
+            exclusionMode: ExclusionMode.Ignore   // the bar already reserves this row
             WlrLayershell.namespace: "qs-island"
             WlrLayershell.layer: mode === "note" || mode === "osd" ? WlrLayer.Overlay : WlrLayer.Top
             mask: Region { item: island }
@@ -208,7 +206,7 @@ Scope {
             Rectangle {
                 id: island
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: ({ idle: 140, media: 210, osd: 280, open: 380, note: 420 })[win.mode]
+                width: ({ idle: 200, media: 270, osd: 280, open: 380, note: 420 })[win.mode]
                 height: win.mode === "open" ? openView.height : win.mode === "note" ? noteView.height : 34
                 radius: Math.min(height / 2, 26)
                 color: Theme.bgDark
@@ -241,18 +239,26 @@ Scope {
                 // ── idle ──
                 View {
                     shown: win.mode === "idle"
-                    width: 140
+                    width: 200
                     height: 34
-                    Label {
+                    Row {
                         anchors.centerIn: parent
-                        text: Qt.formatDateTime(clock.date, "ddd d MMM")
+                        spacing: 10
+                        Label {
+                            text: Qt.formatDateTime(clock.date, "h:mm AP")
+                            font.bold: true
+                        }
+                        Label {
+                            text: Qt.formatDateTime(clock.date, "ddd d MMM")
+                            color: Theme.fgDark
+                        }
                     }
                 }
 
                 // ── now playing, compact ──
                 View {
                     shown: win.mode === "media"
-                    width: 210
+                    width: 270
                     height: 34
                     Art {
                         x: 6
@@ -262,11 +268,19 @@ Scope {
                         source: root.player?.trackArtUrl ?? ""
                     }
                     Label {
-                        anchors.centerIn: parent
-                        width: 128
-                        horizontalAlignment: Text.AlignHCenter
+                        x: 38
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 132
                         text: root.player?.trackTitle ?? ""
                         font.pixelSize: 12
+                    }
+                    Label {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 34
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Qt.formatDateTime(clock.date, "h:mm AP")
+                        font.pixelSize: 12
+                        font.bold: true
                     }
                     Row {
                         anchors.right: parent.right

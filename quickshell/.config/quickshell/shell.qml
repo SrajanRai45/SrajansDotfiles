@@ -15,10 +15,10 @@ ShellRoot {
     id: shell
 
     // ───────────── config ─────────────
-    readonly property int barWidth: 44          // capsule width
-    readonly property int edge: 6               // gap between capsules and the screen edge
+    readonly property int barHeight: 34         // capsule height
+    readonly property int edge: 4               // gap between capsules and the screen edge
     readonly property int gap: 6                // gap between capsules
-    readonly property int flyoutSpace: 360      // transparent room to the right of the bar for hover labels
+    readonly property int flyoutSpace: 52       // transparent room under the bar for hover labels
     readonly property int workspaceCount: 10    // total workspaces you use
     readonly property int visibleWorkspaces: 5  // how many are shown in the bar at once
     readonly property var launcherCommand: []   // clicking the top icon runs this, e.g. ["fuzzel"]
@@ -68,7 +68,7 @@ ShellRoot {
     Notifications {
         id: notifications
         popups: !shell.islandNotifications
-        topMargin: 20
+        topMargin: 48
 
         bgColor: Theme.bgDark
         fgColor: Theme.fg
@@ -82,11 +82,6 @@ ShellRoot {
     }
 
     // ───────────── shared state ─────────────
-    SystemClock {
-        id: clock
-        precision: SystemClock.Minutes
-    }
-
     // audio
     readonly property var sink: Pipewire.defaultAudioSink
     PwObjectTracker {
@@ -225,7 +220,7 @@ ShellRoot {
         return Theme.green;
     }
 
-    // ───────────── the sidebar (one per monitor) ─────────────
+    // ───────────── the top bar (one per monitor), the island sits in its middle ─────────────
     Variants {
         model: Quickshell.screens
 
@@ -237,370 +232,266 @@ ShellRoot {
 
             anchors {
                 top: true
-                bottom: true
                 left: true
+                right: true
             }
-            // wide on purpose: the extra width is only used to draw hover flyouts
-            implicitWidth: shell.edge * 2 + shell.barWidth + shell.flyoutSpace
+            implicitHeight: shell.edge + shell.barHeight + shell.flyoutSpace
             color: "transparent"
-
-            // tiled windows only reserve the bar itself, not the flyout space
             exclusionMode: ExclusionMode.Normal
-            exclusiveZone: shell.edge * 2 + shell.barWidth
+            exclusiveZone: shell.edge + shell.barHeight
             WlrLayershell.namespace: "qs-bar"
 
-            // only the bar strip takes input; everything else clicks through
+            // only the capsules take input; everything else clicks through
             mask: Region {
-                item: strip
+                item: leftRow
+                Region {
+                    item: rightRow
+                }
             }
 
-            Item {
-                id: strip
-                width: shell.edge * 2 + shell.barWidth
-                height: parent.height
+            // ── left: workspaces, window title ──
+            RowLayout {
+                id: leftRow
+                x: shell.edge
+                y: shell.edge
+                height: shell.barHeight
+                spacing: shell.gap
 
-                ColumnLayout {
-                    anchors {
-                        fill: parent
-                        margins: shell.edge
-                    }
-                    spacing: shell.gap
+                Pill {
+                    id: wsPill
 
-                    // ── workspaces ──
-                    Pill {
-                        Layout.fillWidth: true
+                    Item {
+                        id: wsBox
 
-                        Item {
-                            id: wsBox
+                        readonly property int cell: 28
+                        readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+                        property int firstId: 1
+                        readonly property int maxFirst: Math.max(1, shell.workspaceCount - shell.visibleWorkspaces + 1)
 
-                            readonly property int cell: 30
-                            readonly property int activeId: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
+                        // scroll the window only when the active workspace leaves it
+                        function followActive() {
+                            const a = activeId;
+                            if (a < 1 || a > shell.workspaceCount)
+                                return;
+                            let f = firstId;
+                            if (a < f)
+                                f = a;
+                            else if (a > f + shell.visibleWorkspaces - 1)
+                                f = a - shell.visibleWorkspaces + 1;
+                            firstId = Math.max(1, Math.min(maxFirst, f));
+                        }
 
-                            // first workspace id currently shown; the window of
-                            // `visibleWorkspaces` slots starts here
-                            property int firstId: 1
-                            readonly property int maxFirst: Math.max(1, shell.workspaceCount - shell.visibleWorkspaces + 1)
+                        onActiveIdChanged: followActive()
+                        Component.onCompleted: followActive()
 
-                            // scroll the window only when the active workspace leaves it
-                            function followActive() {
-                                const a = activeId;
-                                if (a < 1 || a > shell.workspaceCount)
-                                    return;
-                                let f = firstId;
-                                if (a < f)
-                                    f = a;
-                                else if (a > f + shell.visibleWorkspaces - 1)
-                                    f = a - shell.visibleWorkspaces + 1;
-                                firstId = Math.max(1, Math.min(maxFirst, f));
-                            }
+                        implicitWidth: Math.min(shell.visibleWorkspaces, shell.workspaceCount) * cell
+                        implicitHeight: 26
+                        clip: true
 
-                            onActiveIdChanged: followActive()
-                            Component.onCompleted: followActive()
-
-                            implicitWidth: 36
-                            implicitHeight: Math.min(shell.visibleWorkspaces, shell.workspaceCount) * cell
-
-                            // only the visible window is drawn; the rest slides in/out
-                            Item {
-                                anchors.fill: parent
-                                clip: true
-
-                                // sliding highlight (position relative to the window)
-                                Rectangle {
-                                    visible: wsBox.activeId >= 1 && wsBox.activeId <= shell.workspaceCount
-                                    x: 4
-                                    y: (wsBox.activeId - wsBox.firstId) * wsBox.cell + 1
-                                    width: 28
-                                    height: 28
-                                    radius: 14
-                                    color: Theme.magenta
-
-                                    Behavior on y {
-                                        NumberAnimation {
-                                            duration: 220
-                                            easing.type: Easing.OutCubic
-                                        }
-                                    }
-                                }
-
-                                // full list of workspaces, shifted so the window lines up
-                                Column {
-                                    y: -(wsBox.firstId - 1) * wsBox.cell
-
-                                    Behavior on y {
-                                        NumberAnimation {
-                                            duration: 220
-                                            easing.type: Easing.OutCubic
-                                        }
-                                    }
-
-                                    Repeater {
-                                        model: shell.workspaceCount
-
-                                        delegate: Item {
-                                            id: ws
-                                            required property int index
-                                            readonly property int wsId: index + 1
-                                            readonly property bool active: wsBox.activeId === wsId
-                                            readonly property bool occupied: shell.hasWorkspace(wsId)
-                                            readonly property bool inWindow: wsId >= wsBox.firstId && wsId < wsBox.firstId + shell.visibleWorkspaces
-
-                                            width: 36
-                                            height: wsBox.cell
-                                            opacity: inWindow ? 1 : 0
-
-                                            Behavior on opacity {
-                                                NumberAnimation {
-                                                    duration: 180
-                                                }
-                                            }
-
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: ws.wsId
-                                                font.family: "JetBrainsMono Nerd Font"
-                                                font.pixelSize: 14
-                                                font.bold: ws.active
-                                                color: ws.active ? Theme.bgDark : ws.occupied ? Theme.fg : Theme.comment
-                                                Behavior on color {
-                                                    ColorAnimation {
-                                                        duration: 150
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: mouse => {
-                                    const id = Math.floor(mouse.y / wsBox.cell) + wsBox.firstId;
-                                    if (id >= 1 && id <= shell.workspaceCount)
-                                        Hyprland.dispatch("workspace " + id);
-                                }
-                                onWheel: wheel => Hyprland.dispatch(wheel.angleDelta.y > 0 ? "workspace e-1" : "workspace e+1")
+                        // sliding highlight
+                        Rectangle {
+                            visible: wsBox.activeId >= 1 && wsBox.activeId <= shell.workspaceCount
+                            x: (wsBox.activeId - wsBox.firstId) * wsBox.cell + 1
+                            width: 26
+                            height: 26
+                            radius: 13
+                            color: Theme.magenta
+                            Behavior on x {
+                                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
                             }
                         }
-                    }
 
-                    // ── active window title (rotated), uses whatever space is left ──
-                    Item {
-                        id: winWrap
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        Row {
+                            x: -(wsBox.firstId - 1) * wsBox.cell
+                            Behavior on x {
+                                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                            }
 
-                        Pill {
-                            id: winPill
-                            visible: shell.activeTitle !== "" && winWrap.height > 90
-                            width: parent.width
-                            height: Math.min(titleText.implicitWidth + 32, winWrap.height)
-                            clip: true
+                            Repeater {
+                                model: shell.workspaceCount
 
-                            Item {
-                                id: winBox
-                                implicitWidth: 36
-                                implicitHeight: Math.max(0, winPill.height - winPill.padding * 2)
+                                delegate: Text {
+                                    required property int index
+                                    readonly property int wsId: index + 1
+                                    readonly property bool active: wsBox.activeId === wsId
 
-                                Text {
-                                    id: titleText
-                                    text: shell.activeTitle
-                                    width: Math.max(0, winBox.height - 24)
-                                    rotation: 90
-                                    transformOrigin: Item.TopLeft
-                                    x: (winBox.width + height) / 2
-                                    y: 12
-                                    elide: Text.ElideRight
-                                    color: Theme.fgDark
+                                    width: wsBox.cell
+                                    height: 26
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: wsId
                                     font.family: "JetBrainsMono Nerd Font"
                                     font.pixelSize: 13
+                                    font.bold: active
+                                    color: active ? Theme.bgDark : shell.hasWorkspace(wsId) ? Theme.fg : Theme.comment
                                 }
                             }
                         }
-                    }
 
-                    // ── system tray ──
-                    Pill {
-                        Layout.fillWidth: true
-                        visible: SystemTray.items.values.length > 0
-
-                        Repeater {
-                            model: SystemTray.items
-
-                            delegate: BarIcon {
-                                id: trayItem
-                                required property var modelData
-
-                                tip: modelData.tooltipTitle || modelData.title || modelData.id
-
-                                IconImage {
-                                    anchors.centerIn: parent
-                                    width: 20
-                                    height: 20
-                                    source: trayItem.modelData.icon
-                                }
-
-                                onClicked: mouse => {
-                                    const it = trayItem.modelData;
-                                    if (mouse.button === Qt.MiddleButton) {
-                                        it.secondaryActivate();
-                                    } else if (mouse.button === Qt.LeftButton && !it.onlyMenu) {
-                                        it.activate();
-                                    } else if (it.hasMenu) {
-                                        const p = trayItem.mapToItem(null, trayItem.width, 0);
-                                        it.display(bar, p.x, p.y);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // ── clock ──
-                    Pill {
-                        Layout.fillWidth: true
-
-                        BarIcon {
-                            implicitHeight: 62
-                            tip: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy")
-
-                            Column {
-                                id: clockCol
-                                anchors.centerIn: parent
-                                width: parent.width
-                                spacing: 0
-
-                                Text {
-                                    width: clockCol.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: Qt.formatDateTime(clock.date, "hh AP").split(" ")[0]
-                                    color: Theme.fg
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                }
-                                Text {
-                                    width: clockCol.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: Qt.formatDateTime(clock.date, "mm")
-                                    color: Theme.fg
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                }
-                                Text {
-                                    width: clockCol.width
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: Qt.formatDateTime(clock.date, "AP")
-                                    color: Theme.yellow
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 10
-                                }
-                            }
-                        }
-                    }
-
-                    // ── status ──
-                    Pill {
-                        Layout.fillWidth: true
-
-                        BarIcon {
-                            icon: wifiChecker.isConnected ? "wifi" : "wifi_off"
-                            iconColor: wifiChecker.isConnected ? Theme.blue : Theme.comment
-                            tip: wifiChecker.networkName
-                        }
-                        BarIcon {
-                            icon: bluetoothChecker.isAdapterEnabled ? "bluetooth" : "bluetooth_disabled"
-                            iconColor: bluetoothChecker.isAdapterEnabled ? Theme.cyan : Theme.comment
-                            tip: bluetoothChecker.primaryDeviceName
-                        }
-                        BarIcon {
-                            icon: shell.volumeIcon
-                            iconColor: shell.muted ? Theme.comment : Theme.magenta
-                            tip: shell.muted ? "Muted" : Math.round(shell.volume * 100) + "%"
-                            // click = mute, scroll = volume
+                        MouseArea {
+                            anchors.fill: parent
                             onClicked: mouse => {
-                                if (shell.sink && shell.sink.audio)
-                                    shell.sink.audio.muted = !shell.sink.audio.muted;
+                                const id = Math.floor(mouse.x / wsBox.cell) + wsBox.firstId;
+                                if (id >= 1 && id <= shell.workspaceCount)
+                                    Hyprland.dispatch("workspace " + id);
                             }
-                            onScrolled: event => shell.setVolume(shell.volume + (event.angleDelta.y > 0 ? 0.02 : -0.02))
-                        }
-                        BarIcon {
-                            icon: iconProcessingForBattery.icon
-                            iconColor: shell.batteryColor
-                            tip: iconProcessingForBattery.batteryPercentage + "%  " + (UPower.onBattery ? "On battery" : "Plugged in")
+                            onWheel: wheel => Hyprland.dispatch(wheel.angleDelta.y > 0 ? "workspace e-1" : "workspace e+1")
                         }
                     }
+                }
 
-                    // ── power (click to expand, collapses when you leave it) ──
-                    Pill {
-                        id: powerPill
-                        Layout.fillWidth: true
+                Pill {
+                    id: winPill
+                    // stop before the widest island state (420px, centred)
+                    readonly property real room: bar.width / 2 - 220 - shell.edge - wsPill.width - shell.gap
+                    visible: shell.activeTitle !== "" && room > 80
 
-                        property bool open: false
+                    Item {
+                        implicitWidth: Math.max(0, Math.min(titleText.implicitWidth + 16, winPill.room - winPill.padding * 2))
+                        implicitHeight: 26
 
-                        HoverHandler {
-                            id: powerHover
+                        Text {
+                            id: titleText
+                            anchors.centerIn: parent
+                            width: parent.width - 16
+                            text: shell.activeTitle
+                            elide: Text.ElideRight
+                            color: Theme.fgDark
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 12
                         }
-                        Timer {
-                            interval: 1200
-                            running: powerPill.open && !powerHover.hovered
-                            onTriggered: powerPill.open = false
-                        }
+                    }
+                }
+            }
 
-                        // options grow upward out of the power button; the rest of the
-                        // bar is pushed up smoothly because the window pill above absorbs the change
-                        Item {
-                            id: optsBox
+            // ── right: tray, status, power ──
+            RowLayout {
+                id: rightRow
+                anchors.right: parent.right
+                anchors.rightMargin: shell.edge
+                y: shell.edge
+                height: shell.barHeight
+                spacing: shell.gap
 
-                            readonly property real full: shell.powerActions.length * 34
-                            readonly property real target: powerPill.open ? full : 0
+                Pill {
+                    visible: SystemTray.items.values.length > 0
 
-                            implicitWidth: 36
-                            implicitHeight: target
-                            visible: implicitHeight > 0.5
-                            opacity: full > 0 ? implicitHeight / full : 0
-                            // only clip while animating, so hover labels still show once settled
-                            clip: implicitHeight !== target
+                    Repeater {
+                        model: SystemTray.items
 
-                            Behavior on implicitHeight {
-                                NumberAnimation {
-                                    duration: 280
-                                    easing.type: Easing.OutCubic
-                                }
+                        delegate: BarIcon {
+                            id: trayItem
+                            required property var modelData
+
+                            tip: modelData.tooltipTitle || modelData.title || modelData.id
+
+                            IconImage {
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
+                                source: trayItem.modelData.icon
                             }
 
-                            Column {
-                                anchors.bottom: parent.bottom
+                            onClicked: mouse => {
+                                const it = trayItem.modelData;
+                                if (mouse.button === Qt.MiddleButton) {
+                                    it.secondaryActivate();
+                                } else if (mouse.button === Qt.LeftButton && !it.onlyMenu) {
+                                    it.activate();
+                                } else if (it.hasMenu) {
+                                    const p = trayItem.mapToItem(null, 0, trayItem.height + 6);
+                                    it.display(bar, p.x, p.y);
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                Repeater {
-                                    model: shell.powerActions
+                Pill {
+                    BarIcon {
+                        icon: wifiChecker.isConnected ? "wifi" : "wifi_off"
+                        iconColor: wifiChecker.isConnected ? Theme.blue : Theme.comment
+                        tip: wifiChecker.networkName
+                    }
+                    BarIcon {
+                        icon: bluetoothChecker.isAdapterEnabled ? "bluetooth" : "bluetooth_disabled"
+                        iconColor: bluetoothChecker.isAdapterEnabled ? Theme.cyan : Theme.comment
+                        tip: bluetoothChecker.primaryDeviceName
+                    }
+                    BarIcon {
+                        icon: shell.volumeIcon
+                        iconColor: shell.muted ? Theme.comment : Theme.magenta
+                        tip: shell.muted ? "Muted" : Math.round(shell.volume * 100) + "%"
+                        onClicked: mouse => {
+                            if (shell.sink && shell.sink.audio)
+                                shell.sink.audio.muted = !shell.sink.audio.muted;
+                        }
+                        onScrolled: event => shell.setVolume(shell.volume + (event.angleDelta.y > 0 ? 0.02 : -0.02))
+                    }
+                    BarIcon {
+                        icon: iconProcessingForBattery.icon
+                        iconColor: shell.batteryColor
+                        tip: iconProcessingForBattery.batteryPercentage + "%  " + (UPower.onBattery ? "On battery" : "Plugged in")
+                    }
+                }
 
-                                    delegate: BarIcon {
-                                        id: powerOption
-                                        required property var modelData
+                // power: click to expand leftwards, collapses when you leave it
+                Pill {
+                    id: powerPill
+                    property bool open: false
 
-                                        icon: modelData.icon
-                                        iconColor: modelData.color
-                                        tip: modelData.tip
-                                        onClicked: mouse => {
-                                            if (powerOption.modelData.lock)
-                                                lockScreen.lock();
-                                            else
-                                                Quickshell.execDetached(powerOption.modelData.cmd);
-                                            powerPill.open = false;
-                                        }
+                    HoverHandler {
+                        id: powerHover
+                    }
+                    Timer {
+                        interval: 1200
+                        running: powerPill.open && !powerHover.hovered
+                        onTriggered: powerPill.open = false
+                    }
+
+                    Item {
+                        readonly property real target: powerPill.open ? shell.powerActions.length * 30 : 0
+
+                        implicitWidth: target
+                        implicitHeight: 28
+                        visible: implicitWidth > 0.5
+                        // only clip while animating, so hover labels still show once settled
+                        clip: implicitWidth !== target
+
+                        Behavior on implicitWidth {
+                            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                        }
+
+                        Row {
+                            anchors.right: parent.right
+
+                            Repeater {
+                                model: shell.powerActions
+
+                                delegate: BarIcon {
+                                    id: powerOption
+                                    required property var modelData
+
+                                    icon: modelData.icon
+                                    iconColor: modelData.color
+                                    tip: modelData.tip
+                                    onClicked: mouse => {
+                                        if (powerOption.modelData.lock)
+                                            lockScreen.lock();
+                                        else
+                                            Quickshell.execDetached(powerOption.modelData.cmd);
+                                        powerPill.open = false;
                                     }
                                 }
                             }
                         }
+                    }
 
-                        BarIcon {
-                            icon: "power_settings_new"
-                            iconColor: Theme.red
-                            tip: powerPill.open ? "" : "Power"
-                            onClicked: mouse => powerPill.open = !powerPill.open
-                        }
+                    BarIcon {
+                        icon: "power_settings_new"
+                        iconColor: Theme.red
+                        tip: powerPill.open ? "" : "Power"
+                        onClicked: mouse => powerPill.open = !powerPill.open
                     }
                 }
             }

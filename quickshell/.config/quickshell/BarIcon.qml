@@ -2,7 +2,7 @@ import QtQuick
 import "theme"
 
 // One cell inside a Pill: an icon, a hover highlight, and a flyout label that
-// slides out to the right of the bar while hovered.
+// drops below the bar while hovered.
 //
 //   BarIcon {
 //       icon: "wifi"
@@ -26,8 +26,8 @@ Item {
     signal clicked(var mouse)
     signal scrolled(var event)
 
-    implicitWidth: 36
-    implicitHeight: 34
+    implicitWidth: 30
+    implicitHeight: 28
 
     // hover highlight
     Rectangle {
@@ -57,8 +57,14 @@ Item {
 
         visible: opacity > 0
         opacity: root.hovered && root.tip !== "" ? 1 : 0
-        x: root.width + 12 - (1 - opacity) * 8
-        anchors.verticalCenter: parent.verticalCenter
+        // centred under the icon, clamped so it never leaves the screen
+        x: {
+            const hover = root.hovered; // recompute on each hover
+            const left = root.mapToItem(null, 0, 0).x;
+            const max = root.Window.width - left - width - 6;
+            return Math.max(6 - left, Math.min((root.width - width) / 2, max));
+        }
+        y: root.height + 10 - (1 - opacity) * 6
         width: label.width + 28
         height: 34
         radius: height / 2
