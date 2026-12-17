@@ -1,0 +1,3 @@
+# Waydroid Aliases
+alias wd="waydroid show-full-ui"
+alias wd-kill="waydroid session stop"

@@ -20,6 +20,7 @@ Scope {
     property int spacing: 12
     property int defaultTimeout: 6000   // ms, for notifications with no timeout of their own
     property string fontFamily: "JetBrainsMono Nerd Font"
+    property bool popups: true          // false = something else (the island) draws them
     property bool dnd: false            // do-not-disturb: drops everything except critical
 
     // ------- config for sounds---
@@ -109,6 +110,7 @@ Scope {
     // ───────────── popup window ─────────────
     PanelWindow {
         id: win
+        visible: root.popups
 
         anchors {
             top: true
@@ -139,7 +141,7 @@ Scope {
             height: contentHeight
             spacing: root.spacing
             interactive: false
-            model: server.trackedNotifications
+            model: root.popups ? server.trackedNotifications : null
 
             add: Transition {
                 ParallelAnimation {

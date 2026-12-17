@@ -55,8 +55,19 @@ ShellRoot {
         id: lockScreen
     }
 
+    // dynamic island (top centre). false = keep the old top-right popup cards
+    readonly property bool islandNotifications: true
+
+    Island {
+        server: notifications.server
+        showNotifications: shell.islandNotifications
+        topMargin: shell.edge
+    }
+
     // notifications live once for the whole shell (not per monitor)
     Notifications {
+        id: notifications
+        popups: !shell.islandNotifications
         topMargin: 20
 
         bgColor: Theme.bgDark
