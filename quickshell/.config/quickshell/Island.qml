@@ -58,13 +58,18 @@ Scope {
     onHeldChanged: arm()
     Connections {
         target: root.note
-        function onSummaryChanged() { root.arm(); }
-        function onBodyChanged() { root.arm(); }
+        function onSummaryChanged() {
+            root.arm();
+        }
+        function onBodyChanged() {
+            root.arm();
+        }
     }
     Timer {
         id: life
         interval: Math.max(1, root.noteTimeout)
-        onTriggered: if (root.note) root.note.expire()
+        onTriggered: if (root.note)
+            root.note.expire()
     }
 
     // ───────────── volume + charger pop-ups ─────────────
@@ -92,8 +97,15 @@ Scope {
     onMutedChanged: flash("volume")
     onUnpluggedChanged: flash("power")
 
-    Timer { id: startup; interval: 1500; running: true }
-    Timer { id: osd; interval: 1600 }
+    Timer {
+        id: startup
+        interval: 1500
+        running: true
+    }
+    Timer {
+        id: osd
+        interval: 1600
+    }
 
     property bool pinned: false
     IpcHandler {
@@ -170,7 +182,11 @@ Scope {
         opacity: shown ? 1 : 0
         visible: opacity > 0
         enabled: shown
-        Behavior on opacity { NumberAnimation { duration: 160 } }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 160
+            }
+        }
     }
 
     // ───────────── one island per monitor ─────────────
@@ -190,7 +206,9 @@ Scope {
             exclusionMode: ExclusionMode.Ignore   // the bar already reserves this row
             WlrLayershell.namespace: "qs-island"
             WlrLayershell.layer: mode === "note" || mode === "osd" ? WlrLayer.Overlay : WlrLayer.Top
-            mask: Region { item: island }
+            mask: Region {
+                item: island
+            }
 
             property bool open: false
             readonly property bool focused: !Hyprland.focusedMonitor || Hyprland.monitorFor(modelData)?.name === Hyprland.focusedMonitor.name
@@ -213,13 +231,31 @@ Scope {
             Rectangle {
                 id: island
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: ({ idle: 200, media: 270, osd: 280, open: 380, note: 420 })[win.mode]
+                width: ({
+                        idle: 200,
+                        media: 270,
+                        osd: 280,
+                        open: 380,
+                        note: 420
+                    })[win.mode]
                 height: win.mode === "open" ? openView.height + 4 : win.mode === "note" ? noteView.height + 4 : 38
                 color: "transparent"
                 clip: true
 
-                Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.9 } }
-                Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutBack; easing.overshoot: 0.7 } }
+                Behavior on width {
+                    NumberAnimation {
+                        duration: 340
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 0.9
+                    }
+                }
+                Behavior on height {
+                    NumberAnimation {
+                        duration: 340
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 0.7
+                    }
+                }
 
                 HoverHandler {
                     id: hover
@@ -262,10 +298,6 @@ Scope {
                         Label {
                             text: Qt.formatDateTime(clock.date, "h:mm AP")
                             font.bold: true
-                        }
-                        Label {
-                            text: Qt.formatDateTime(clock.date, "ddd d MMM")
-                            color: Theme.fgDark
                         }
                     }
                 }
@@ -316,8 +348,14 @@ Scope {
                                 SequentialAnimation on height {
                                     running: win.mode === "media"
                                     loops: Animation.Infinite
-                                    NumberAnimation { to: 16; duration: eq.modelData }
-                                    NumberAnimation { to: 4; duration: eq.modelData }
+                                    NumberAnimation {
+                                        to: 16
+                                        duration: eq.modelData
+                                    }
+                                    NumberAnimation {
+                                        to: 4
+                                        duration: eq.modelData
+                                    }
                                 }
                             }
                         }
@@ -371,7 +409,9 @@ Scope {
                                 font.pixelSize: 22
                                 font.bold: true
                             }
-                            Item { Layout.fillWidth: true }
+                            Item {
+                                Layout.fillWidth: true
+                            }
                             Label {
                                 text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
                                 color: Theme.fgDark
@@ -442,7 +482,8 @@ Scope {
                             Btn {
                                 text: root.muted ? "volume_off" : "volume_up"
                                 font.pixelSize: 20
-                                onClicked: if (root.sink?.audio) root.sink.audio.muted = !root.muted
+                                onClicked: if (root.sink?.audio)
+                                    root.sink.audio.muted = !root.muted
                             }
                             Bar {
                                 Layout.fillWidth: true
@@ -454,7 +495,9 @@ Scope {
                                     onPositionChanged: mouse => root.setVolume((mouse.x - 7) / parent.width)
                                 }
                             }
-                            Label { text: Math.round(root.volume * 100) + "%" }
+                            Label {
+                                text: Math.round(root.volume * 100) + "%"
+                            }
                         }
                     }
                 }
