@@ -2,6 +2,20 @@
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 -- Animations are now in conf/animations.lua
 
+-- Window border colors come from pywal (~/.cache/wal/colors.lua),
+-- falling back to the previous static colors if pywal hasn't run yet.
+local wal = {}
+do
+	local home = os.getenv("HOME") or ""
+	local ok, colors = pcall(dofile, home .. "/.cache/wal/colors.lua")
+	if ok and type(colors) == "table" then
+		wal = colors
+	end
+end
+
+local active_border = { colors = { wal.color1 or "#db4b4b", wal.color4 or "#bb9af7" }, angle = 45 }
+local inactive_border = wal.color0 and ("rgba(" .. wal.color0:gsub("#", "") .. "aa)") or "rgba(595959aa)"
+
 hl.config({
 	general = {
 		gaps_in = 2,
@@ -10,8 +24,8 @@ hl.config({
 		border_size = 2,
 
 		col = {
-			active_border = { colors = { "#db4b4b", "#bb9af7" }, angle = 45 },
-			inactive_border = "rgba(595959aa)",
+			active_border = active_border,
+			inactive_border = inactive_border,
 		},
 
 		-- Set to true to enable resizing windows by clicking and dragging on borders and gaps
