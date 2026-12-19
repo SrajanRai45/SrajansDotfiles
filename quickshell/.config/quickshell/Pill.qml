@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "theme"
 
-// A vertical capsule that stacks whatever you put inside it.
+// A horizontal capsule that lines up whatever you put inside it.
 //
 //   Pill {
 //       BarIcon { icon: "wifi" }
@@ -11,21 +11,19 @@ import "theme"
 Rectangle {
     id: root
 
-    default property alias content: col.data
+    default property alias content: row.data
     property int padding: 4
     property int spacing: 0
 
-    implicitWidth: 44
-    implicitHeight: col.implicitHeight + padding * 2
-    radius: width / 2
-    color: Theme.bgDark
-    border.width: 1
-    border.color: Theme.bgHighlight
+    implicitWidth: row.implicitWidth + padding * 2
+    implicitHeight: 34
+    radius: height / 2
+    color: "transparent"
 
-    ColumnLayout {
-        id: col
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.padding
+    RowLayout {
+        id: row
+        anchors.verticalCenter: parent.verticalCenter
+        x: root.padding
         spacing: root.spacing
     }
 }
