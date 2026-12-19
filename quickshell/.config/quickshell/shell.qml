@@ -64,6 +64,9 @@ ShellRoot {
         barHeight: shell.barHeight
     }
 
+    // date on the wallpaper, bottom-right (click-through)
+    DateWidget {}
+
     Island {
         server: notifications.server
         showNotifications: shell.islandNotifications
