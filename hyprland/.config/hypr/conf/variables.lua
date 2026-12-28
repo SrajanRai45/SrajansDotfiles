@@ -28,6 +28,7 @@ local ssSlurp = [[sh -c "grim -g \"\$(slurp)\" - | wl-copy -t image/png"]]
 local openOrbit = "orbit show"
 local closeOrbit = "orbit hide"
 local themeSwitcher = [[kitty --class themeswitcher --title themeSwitcher -e fish -c "themeSwitcher.fish"]]
+--local themeSwitcher = [[ghostty --class=themeswitcher --title=themeSwitcher -e fish -c "themeSwitcher.fish"]]
 
 -- Dynamic paths from environment / .env
 local privateRepo = env_or("PRIVATE_REPO_DIR", home .. "/Repositories")
