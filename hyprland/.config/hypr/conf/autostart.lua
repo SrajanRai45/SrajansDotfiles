@@ -52,7 +52,7 @@ hl.on("hyprland.start", function()
 end)
 
 hl.on("hyprland.start", function()
-	hl.exec_cmd("wal -R")
+	hl.exec_cmd("wal -R && hyprctl reload")
 end)
 
 hl.on("hyprland.start", function()

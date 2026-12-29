@@ -17,6 +17,11 @@ set selected (find "$wall_dir" -type f \( -name "*.jpg" -o -name "*.jpeg" -o -na
 if test -n "$selected"
     wal -n -i "$selected"
 
+    # Reload Hyprland so window borders pick up the new pywal colors
+    if command -q hyprctl
+        hyprctl reload >/dev/null 2>&1
+    end
+
     # pick the one you use:
     awww img "$selected" --transition-type grow --transition-pos center --transition-duration 1.5
     # or: setsid swaybg -i "$selected" -m fill &; disown

@@ -278,6 +278,18 @@ ShellRoot {
                 height: 34
                 spacing: shell.gap
 
+                // app launcher: click opens fuzzel, click again closes it
+                Pill {
+                    id: launcherPill
+
+                    BarIcon {
+                        icon: "apps"
+                        iconColor: Theme.blue
+                        tip: "Apps"
+                        onClicked: mouse => Quickshell.execDetached(["sh", "-c", "pkill -x fuzzel || exec fuzzel"])
+                    }
+                }
+
                 Pill {
                     id: wsPill
 
@@ -364,7 +376,7 @@ ShellRoot {
                 Pill {
                     id: winPill
                     // stop before the widest island state (420px, centred)
-                    readonly property real room: bar.width / 2 - 260 - wsPill.width - shell.gap
+                    readonly property real room: bar.width / 2 - 260 - launcherPill.width - wsPill.width - shell.gap * 2
                     visible: shell.activeTitle !== "" && room > 80
 
                     Item {

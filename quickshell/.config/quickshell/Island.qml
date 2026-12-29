@@ -95,6 +95,9 @@ Scope {
     Timer { id: startup; interval: 1500; running: true }
     Timer { id: osd; interval: 1600 }
 
+    readonly property string focusedName: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    readonly property bool focusKnown: Quickshell.screens.some(s => s.name === focusedName)
+
     property bool pinned: false
     IpcHandler {
         target: "island"
@@ -193,7 +196,7 @@ Scope {
             mask: Region { item: island }
 
             property bool open: false
-            readonly property bool focused: !Hyprland.focusedMonitor || Hyprland.monitorFor(modelData)?.name === Hyprland.focusedMonitor.name
+            readonly property bool focused: !root.focusKnown || modelData.name === root.focusedName
             readonly property string mode: {
                 if (root.note && focused)
                     return "note";
@@ -464,7 +467,7 @@ Scope {
                     id: noteView
                     shown: win.mode === "note"
                     width: 420
-                    height: noteCol.implicitHeight + 28
+                    height: Math.max(64, noteCol.implicitHeight + 28)
 
                     MouseArea {
                         anchors.fill: parent
